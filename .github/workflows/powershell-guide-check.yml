@@ -5,7 +5,7 @@
 #
 #   jobs:
 #     powershell:
-#       uses: scufflegrits/powershellai/.github/workflows/powershell-guide-check.yml@v1.1.0
+#       uses: scufflegrits/powershellai/.github/workflows/powershell-guide-check.yml@v1.3.0
 #       with:
 #         pester-path: ./Tests
 #

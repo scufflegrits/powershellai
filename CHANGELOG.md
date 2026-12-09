@@ -4,6 +4,13 @@ Notable changes to the guides and tools are recorded here.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-08
+
+- Added a Gradle Wrapper and verification tasks for PowerShell static analysis, Pester, and the Mermaid audit tests. After successful verification, Gradle stages the checked script and its SHA-256 checksum.
+- Added a Jenkins Multibranch Pipeline for Bitbucket Data Center. It runs on a Unix or Windows agent, publishes available Pester JUnit results, and requires a report before archiving successful builds.
+- Shared the Pester runner between Gradle and the reusable GitHub Actions workflow. Updated the setup instructions and workflow diagrams.
+- Verified the Gradle build and checksum on Unix. Webhook delivery, Jenkins report and artifact publication, and commit status reporting still require validation in a live Bitbucket Data Center and Jenkins environment.
+
 ## [1.2.0] - 2026-11-20
 
 - Added a checked-script delivery workflow to the AI prompts: actual PowerShellAI release/commit, date, scope and report reference in the help header, final rechecks, and SHA-256 in the report and an adjacent `.sha256` file. README diagrams show review, authorized correction, stamping, change detection, and the lab-edit/re-review loop. Changed working copies retain historical check details and dated change notes; incomplete checks produce no current stamp.
