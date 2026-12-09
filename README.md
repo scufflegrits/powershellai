@@ -968,10 +968,15 @@ To see what changed, read [CHANGELOG.md](CHANGELOG.md). To see an earlier versio
 | `-WhatIf` | A PowerShell option that previews supported changes without making them. | The guides promote it for safe operations, and review diagrams help reveal paths that bypass its protection. |
 | Workflow | A configuration describing automated jobs and when they run. | Files in `.github/workflows/` define this repository's CI and the checks consumers can reuse. |
 
-## Jenkins and Gradle verification
+## Bitbucket Data Center with Jenkins and Gradle
 
 Run `./gradlew check --continue` to execute the PowerShell guide checker, Pester suites, and Mermaid audit unit tests. On Windows use `gradlew.bat` and pass `-PpythonExecutable=python` if needed. The wrapper downloads Gradle on first use.
 
-The Jenkins pipeline needs a Unix agent with a JDK (17 recommended), PowerShell 7, PSScriptAnalyzer 1.24.0, Pester 5.7.1, Python 3.13, and PyYAML 6.0.4. Configure a Pipeline from SCM using the root Jenkinsfile and enable the JUnit plugin.
+1. In Jenkins, install Bitbucket Branch Source and JUnit. Register the internal Bitbucket Data Center base URL in the Jenkins system settings. Store the Bitbucket service account username and its personal access token in a Jenkins username/password credential. The account needs project read access and repository admin access if Jenkins creates the webhook. [Bitbucket Branch Source user guide](https://github.com/jenkinsci/bitbucket-branch-source-plugin/blob/master/docs/USER_GUIDE.adoc)
+2. Create a Multibranch Pipeline. Add a Bitbucket branch source with that endpoint, credential, project key, and repository. Enable branch and pull-request discovery, select the desired PR revision strategy, and use the root `Jenkinsfile`. Enable automatic webhook management on the endpoint or have a Bitbucket administrator configure the webhook manually. Allow build status notifications so reviewers can open the Jenkins result from Bitbucket.
+3. Provision the agents eligible for this job with Git, JDK 17, PowerShell 7, PSScriptAnalyzer 1.24.0, Pester 5.7.1, Python 3.13, and PyYAML 6.0.4. Each build runs on one agent. The pipeline selects the Unix or Windows wrapper for that agent. If outbound downloads are restricted, point the wrapper at an internal mirror of the same distribution and retain its pinned SHA-256.
+4. Run the first multibranch scan, then push a test branch and open a pull request. Confirm that the webhook triggers Jenkins, the checkout matches the configured revision strategy, and the build status in Bitbucket links back to Jenkins.
+
+See the [workflow diagrams](jenkins-gradle-design.md) for check results, artifact publication, and status reporting.
 
 Run `./gradlew clean scriptChecksum --continue` to reproduce the Jenkins build. Jenkins publishes available Pester results from `build/test-results/pester/results.xml`. After successful verification it archives the checker and its SHA-256 file from `build/distributions/`. Download both into one directory and run `sha256sum -c Invoke-PowerShellGuideCheck.ps1.sha256` there.

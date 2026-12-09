@@ -1,10 +1,22 @@
 pipeline {
     agent any
+    options { skipDefaultCheckout() }
     stages {
+        stage('Check out Bitbucket revision') {
+            steps {
+                deleteDir()
+                checkout scm
+            }
+        }
         stage('Verify and checksum') {
             steps {
-                dir('build/test-results/pester') { deleteDir() }
-                sh './gradlew clean scriptChecksum --continue'
+                script {
+                    if (isUnix()) {
+                        sh './gradlew clean scriptChecksum --continue'
+                    } else {
+                        bat 'gradlew.bat clean scriptChecksum --continue -PpythonExecutable=python'
+                    }
+                }
             }
             post {
                 always {
