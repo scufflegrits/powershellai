@@ -411,28 +411,38 @@ The check cannot tell whether your script does what you intended, or whether it 
 ```mermaid
 ---
 config:
-  # The only built-in theme meant to be customized.
   theme: base
-  # Pin classic shapes so class styles target stable elements.
   look: classic
-  # dagre: GitHub's default flowchart engine; ELK support there is undocumented.
-  layout: dagre
-  # Quoted hex: these values feed Mermaid's color calculations.
+  layout: elk
   themeVariables:
     darkMode: false
     background: "#ffffff"
-    primaryTextColor: "#191970"
-    lineColor: "#475569"
+    primaryColor: "#eff6ff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#2563eb"
+    secondaryColor: "#f1f5f9"
+    tertiaryColor: "#f8fafc"
+    mainBkg: "#eff6ff"
+    nodeBorder: "#2563eb"
+    textColor: "#0f172a"
+    titleColor: "#0f172a"
+    lineColor: "#64748b"
     edgeLabelBackground: "#ffffff"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#64748b"
+    noteBkgColor: "#fefce8"
+    noteTextColor: "#0f172a"
+    noteBorderColor: "#a16207"
   flowchart:
-    # Labels break only at <br/>; the ~200px default split file names mid-word.
     wrappingWidth: 300
+    nodeSpacing: 35
+    rankSpacing: 55
 ---
-%% What Invoke-PowerShellGuideCheck.ps1 does, including its exit codes.
-flowchart TD
+flowchart TB
+  accTitle: Guide checker exit codes
+  accDescr: Follow a file or directory through analysis to the reported findings and process exit code.
   subgraph SG_CARD[" "]
-    %% dagre lays a subgraph out left to right unless told otherwise.
-    direction TD
+    direction TB
     INPUT_PATH["-Path: a file or folder"]
     COLLECT["Collect .ps1, .psm1, and .psd1 files"]
     ANY_FILES{"Any files?"}
@@ -450,25 +460,29 @@ flowchart TD
     COLLECT --> ANY_FILES
     ANY_FILES -->|"no"| NO_FILES
     ANY_FILES -->|"yes"| SETTINGS_GIVEN
-    SETTINGS_GIVEN -->|"no"| FIND_SETTINGS
-    SETTINGS_GIVEN -->|"yes"| ANALYZE
+    SETTINGS_GIVEN -->|"search for settings"| FIND_SETTINGS
+    SETTINGS_GIVEN -->|"use supplied settings"| ANALYZE
     FIND_SETTINGS -->|"found or defaults"| ANALYZE
     ANALYZE --> GUIDE_CHECKS
     GUIDE_CHECKS --> FILTER
     FILTER --> ANY_FAILURES
-    ANY_FAILURES -->|"yes"| EXIT_FAIL
-    ANY_FAILURES -->|"no"| EXIT_PASS
+    ANY_FAILURES edge_any_failures_exit_fail@-->|"yes"| EXIT_FAIL
+    ANY_FAILURES edge_any_failures_exit_pass@-->|"no"| EXIT_PASS
   end
 
-  classDef nodeTool fill:honeydew,stroke:seagreen,color:darkgreen
-  classDef nodeDecision fill:lemonchiffon,stroke:darkgoldenrod,color:saddlebrown
-  classDef nodeOutcomeFail fill:mistyrose,stroke:firebrick,color:maroon
-  classDef groupWrapper fill:white,stroke:none
+  classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d
+  classDef nodeDecision fill:#fefce8,stroke:#a16207,color:#713f12
+  classDef nodeOutcomeFail fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
+  classDef groupCard fill:#ffffff,stroke:none
 
   class INPUT_PATH,COLLECT,FIND_SETTINGS,ANALYZE,GUIDE_CHECKS,FILTER,NO_FILES,EXIT_PASS nodeTool
   class ANY_FILES,SETTINGS_GIVEN,ANY_FAILURES nodeDecision
   class EXIT_FAIL nodeOutcomeFail
-  class SG_CARD groupWrapper
+  class SG_CARD groupCard
+  classDef edgeFailure stroke:#dc2626,stroke-width:2px,stroke-dasharray:6 4
+  class edge_any_failures_exit_fail edgeFailure
+  classDef edgeSuccess stroke:#15803d,stroke-width:2px
+  class edge_any_failures_exit_pass edgeSuccess
 ```
 
 ## Run the tests
@@ -520,28 +534,38 @@ Read this diagram from top to bottom. The guides at the top define the rules; ev
 ```mermaid
 ---
 config:
-  # The only built-in theme meant to be customized.
   theme: base
-  # Pin classic shapes so class styles target stable elements.
   look: classic
-  # dagre: GitHub's default flowchart engine; ELK support there is undocumented.
-  layout: dagre
-  # Quoted hex: these values feed Mermaid's color calculations.
+  layout: elk
   themeVariables:
     darkMode: false
     background: "#ffffff"
-    primaryTextColor: "#191970"
-    lineColor: "#475569"
+    primaryColor: "#eff6ff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#2563eb"
+    secondaryColor: "#f1f5f9"
+    tertiaryColor: "#f8fafc"
+    mainBkg: "#eff6ff"
+    nodeBorder: "#2563eb"
+    textColor: "#0f172a"
+    titleColor: "#0f172a"
+    lineColor: "#64748b"
     edgeLabelBackground: "#ffffff"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#64748b"
+    noteBkgColor: "#fefce8"
+    noteTextColor: "#0f172a"
+    noteBorderColor: "#a16207"
   flowchart:
-    # Labels break only at <br/>; the ~200px default split file names mid-word.
     wrappingWidth: 300
+    nodeSpacing: 35
+    rankSpacing: 55
 ---
-%% How the repository's parts relate, from standards at the top to consumers at the bottom.
-flowchart TD
+flowchart TB
+  accTitle: PowerShellAI guides, tools and deliverables
+  accDescr: The guides inform authoring and static checks. Verification determines whether a script receives a checked header.
   subgraph SG_CARD[" "]
-    %% dagre lays a subgraph out left to right unless told otherwise.
-    direction TD
+    direction TB
     GUIDES["Best-practices, Pester,<br/>and PSScriptAnalyzer guides"]
     PROMPTS["AI prompts<br/>prompt-common + review / create"]
     SETTINGS["PSScriptAnalyzerSettings.psd1"]
@@ -563,28 +587,32 @@ flowchart TD
     SETTINGS -->|"rules for"| CHECKER
     TESTS -->|"verify"| CHECKER
     CHECKER -->|"runs in"| REUSABLE
-    REUSABLE -->|"called by"| THIS_CI
-    REUSABLE -->|"called by"| OTHER_REPOS
+    REUSABLE -->|"runs for this repository"| THIS_CI
+    REUSABLE -->|"runs for pinned callers"| OTHER_REPOS
     TEMPLATE -->|"copied into"| OTHER_REPOS
     PROMPTS -->|"instructions for"| AUTHOR
     AUTHOR --> VERIFY
     CHECKER -->|"static-check results"| VERIFY
     VERIFY --> READY
-    READY -->|"yes: finish header and fingerprint workflow"| DELIVERY
-    READY -->|"no"| PENDING
+    READY edge_ready_delivery@-->|"yes: finish header and fingerprint workflow"| DELIVERY
+    READY edge_ready_pending@-->|"work remains"| PENDING
   end
 
-  classDef nodeDoc fill:aliceblue,stroke:steelblue,color:midnightblue
-  classDef nodeTool fill:honeydew,stroke:seagreen,color:darkgreen
-  classDef nodeExternal fill:lavender,stroke:slateblue,color:midnightblue
-  classDef groupWrapper fill:white,stroke:none
+  classDef nodeDoc fill:#eff6ff,stroke:#2563eb,color:#1e3a8a
+  classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d
+  classDef nodeExternal fill:#f5f3ff,stroke:#7c3aed,color:#1e3a8a
+  classDef groupCard fill:#ffffff,stroke:none
 
-  classDef nodeDecision fill:lemonchiffon,stroke:darkgoldenrod,color:saddlebrown
+  classDef nodeDecision fill:#fefce8,stroke:#a16207,color:#713f12
   class READY nodeDecision
   class GUIDES,PROMPTS,TEMPLATE,DELIVERY,PENDING nodeDoc
   class SETTINGS,CHECKER,TESTS,REUSABLE,THIS_CI,AUTHOR,VERIFY nodeTool
   class OTHER_REPOS nodeExternal
-  class SG_CARD groupWrapper
+  class SG_CARD groupCard
+  classDef edgeSuccess stroke:#15803d,stroke-width:2px
+  class edge_ready_delivery edgeSuccess
+  classDef edgeFailure stroke:#dc2626,stroke-width:2px,stroke-dasharray:6 4
+  class edge_ready_pending edgeFailure
 ```
 
 Colors are the same in every diagram: blue for documents and prompts, green for scripts, settings, and CI steps, purple for other repositories, yellow for decisions, and red for failure paths.
@@ -596,33 +624,45 @@ The shared AI instructions scale the amount of work to the task. A small change 
 ```mermaid
 ---
 config:
-  # The only built-in theme meant to be customized.
   theme: base
-  # Pin classic shapes so class styles target stable elements.
   look: classic
-  # dagre: GitHub's default flowchart engine; ELK support there is undocumented.
-  layout: dagre
-  # Quoted hex: these values feed Mermaid's color calculations.
+  layout: elk
   themeVariables:
     darkMode: false
     background: "#ffffff"
-    primaryTextColor: "#191970"
-    lineColor: "#475569"
+    primaryColor: "#eff6ff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#2563eb"
+    secondaryColor: "#f1f5f9"
+    tertiaryColor: "#f8fafc"
+    mainBkg: "#eff6ff"
+    nodeBorder: "#2563eb"
+    textColor: "#0f172a"
+    titleColor: "#0f172a"
+    lineColor: "#64748b"
     edgeLabelBackground: "#ffffff"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#64748b"
+    noteBkgColor: "#fefce8"
+    noteTextColor: "#0f172a"
+    noteBorderColor: "#a16207"
   flowchart:
-    # Labels break only at <br/>; the ~200px default split file names mid-word.
     wrappingWidth: 300
+    nodeSpacing: 35
+    rankSpacing: 55
 ---
-%% How an AI agent uses the prompts. Tiers come from prompt-common.md.
-flowchart TD
+flowchart TB
+  accTitle: From user request to verified script
+  accDescr: Review can end with a report. Requested fixes and new scripts proceed through verification.
   subgraph SG_CARD[" "]
-    direction TD
+    direction TB
     INTAKE["User completes intake.md;<br/>sends request with shared instructions"]
     TYPE{"Existing script review<br/>or new script?"}
     SOURCE["AI reads original and requirements;<br/>runs available static checks"]
     REVIEW["AI writes review.md:<br/>findings, evidence and limits"]
     FIX{"User asks AI to fix<br/>selected findings?"}
-    READ_REPORT["AI reads intake.md and review.md;<br/>preserves original; writes improved copy"]
+    READ_REPORT["Read intake.md and review.md"]
+    WRITE_COPY["Apply selected fixes to a separate copy"]
     CREATE["AI clarifies requirements;<br/>creates a new script"]
     CHECKS["Review and test the script;<br/>use task-sized verification"]
     READY{"Required checks complete<br/>and blocking findings resolved?"}
@@ -638,25 +678,31 @@ flowchart TD
     REVIEW --> FIX
     FIX -->|"no"| REPORT_ONLY
     FIX -->|"yes: names report and fixes"| READ_REPORT
-    READ_REPORT --> CHECKS
+    READ_REPORT --> WRITE_COPY
+    WRITE_COPY --> CHECKS
     CREATE --> CHECKS
     CHECKS --> READY
-    READY -->|"no"| RETRY
+    READY edge_ready_retry@-->|"no"| RETRY
     RETRY -->|"yes"| CORRECT
-    RETRY -->|"no"| PENDING
+    RETRY edge_retry_pending@-->|"work remains"| PENDING
     CORRECT --> CHECKS
-    READY -->|"yes"| FINISH
+    READY edge_ready_finish@-->|"yes"| FINISH
   end
-  classDef nodeDoc fill:aliceblue,stroke:steelblue,color:midnightblue
-  classDef nodeTool fill:honeydew,stroke:seagreen,color:darkgreen
-  classDef nodeDecision fill:lemonchiffon,stroke:darkgoldenrod,color:saddlebrown
-  classDef nodeRisk fill:mistyrose,stroke:firebrick,color:maroon
-  classDef groupWrapper fill:white,stroke:none
+  classDef nodeDoc fill:#eff6ff,stroke:#2563eb,color:#1e3a8a
+  classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d
+  classDef nodeDecision fill:#fefce8,stroke:#a16207,color:#713f12
+  classDef nodeRisk fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
+  classDef groupCard fill:#ffffff,stroke:none
   class INTAKE,REVIEW,READ_REPORT,REPORT_ONLY,FINISH nodeDoc
   class SOURCE,CREATE,CHECKS,CORRECT nodeTool
   class TYPE,FIX,READY,RETRY nodeDecision
   class PENDING nodeRisk
-  class SG_CARD groupWrapper
+  class WRITE_COPY nodeTool
+  class SG_CARD groupCard
+  classDef edgeFailure stroke:#dc2626,stroke-width:2px,stroke-dasharray:6 4
+  class edge_ready_retry,edge_retry_pending edgeFailure
+  classDef edgeSuccess stroke:#15803d,stroke-width:2px
+  class edge_ready_finish edgeSuccess
 ```
 
 ### How the checked copy is identified later
@@ -666,27 +712,38 @@ The header is added before the final checks. The fingerprint is calculated after
 ```mermaid
 ---
 config:
-  # The only built-in theme meant to be customized.
   theme: base
-  # Pin classic shapes so class styles target stable elements.
   look: classic
-  # dagre: GitHub's default flowchart engine; ELK support there is undocumented.
-  layout: dagre
-  # Quoted hex: these values feed Mermaid's color calculations.
+  layout: elk
   themeVariables:
     darkMode: false
     background: "#ffffff"
-    primaryTextColor: "#191970"
-    lineColor: "#475569"
+    primaryColor: "#eff6ff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#2563eb"
+    secondaryColor: "#f1f5f9"
+    tertiaryColor: "#f8fafc"
+    mainBkg: "#eff6ff"
+    nodeBorder: "#2563eb"
+    textColor: "#0f172a"
+    titleColor: "#0f172a"
+    lineColor: "#64748b"
     edgeLabelBackground: "#ffffff"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#64748b"
+    noteBkgColor: "#fefce8"
+    noteTextColor: "#0f172a"
+    noteBorderColor: "#a16207"
   flowchart:
-    # Labels break only at <br/>; the ~200px default split file names mid-word.
     wrappingWidth: 300
+    nodeSpacing: 35
+    rankSpacing: 55
 ---
-%% How an AI agent uses the prompts. Tiers come from prompt-common.md.
-flowchart TD
+flowchart TB
+  accTitle: Recording and comparing a fingerprint
+  accDescr: Recheck the stamped file before hashing it. Later compare the file against the trusted reference.
   subgraph SG_CARD[" "]
-    direction TD
+    direction TB
     READY["Reviewed script;<br/>required checks already passed"]
     STAMP["Add Checked by PowerShellAI header:<br/>real release/commit, date and report path"]
     FINAL_CHECK["Repeat relevant checks<br/>on final file with header"]
@@ -704,27 +761,31 @@ flowchart TD
     READY --> STAMP
     STAMP --> FINAL_CHECK
     FINAL_CHECK --> FINAL_OK
-    FINAL_OK -->|"no"| REMOVE
-    FINAL_OK -->|"yes"| HASH
+    FINAL_OK edge_final_ok_remove@-->|"no"| REMOVE
+    FINAL_OK edge_final_ok_hash@-->|"yes"| HASH
     HASH --> DELIVER
     DELIVER --> REFERENCE
     REFERENCE --> COMPARE
     COMPARE --> READ_OK
-    READ_OK -->|"no"| ERROR
+    READ_OK edge_read_ok_error@-->|"no"| ERROR
     READ_OK -->|"yes"| MATCH
-    MATCH -->|"yes"| SAME
-    MATCH -->|"no"| CHANGED
+    MATCH edge_match_same@-->|"hashes match"| SAME
+    MATCH edge_match_changed@-->|"no"| CHANGED
   end
-  classDef nodeDoc fill:aliceblue,stroke:steelblue,color:midnightblue
-  classDef nodeTool fill:honeydew,stroke:seagreen,color:darkgreen
-  classDef nodeDecision fill:lemonchiffon,stroke:darkgoldenrod,color:saddlebrown
-  classDef nodeRisk fill:mistyrose,stroke:firebrick,color:maroon
-  classDef groupWrapper fill:white,stroke:none
+  classDef nodeDoc fill:#eff6ff,stroke:#2563eb,color:#1e3a8a
+  classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d
+  classDef nodeDecision fill:#fefce8,stroke:#a16207,color:#713f12
+  classDef nodeRisk fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
+  classDef groupCard fill:#ffffff,stroke:none
   class READY,DELIVER,REFERENCE,SAME nodeDoc
   class STAMP,FINAL_CHECK,HASH,COMPARE nodeTool
   class FINAL_OK,READ_OK,MATCH nodeDecision
   class REMOVE,CHANGED,ERROR nodeRisk
-  class SG_CARD groupWrapper
+  class SG_CARD groupCard
+  classDef edgeFailure stroke:#dc2626,stroke-width:2px,stroke-dasharray:6 4
+  class edge_final_ok_remove,edge_read_ok_error,edge_match_changed edgeFailure
+  classDef edgeSuccess stroke:#15803d,stroke-width:2px
+  class edge_final_ok_hash,edge_match_same edgeSuccess
 ```
 
 ### How lab changes return for another review
@@ -734,27 +795,38 @@ A new hash after an intentional lab edit is expected. Change notes explain the r
 ```mermaid
 ---
 config:
-  # The only built-in theme meant to be customized.
   theme: base
-  # Pin classic shapes so class styles target stable elements.
   look: classic
-  # dagre: GitHub's default flowchart engine; ELK support there is undocumented.
-  layout: dagre
-  # Quoted hex: these values feed Mermaid's color calculations.
+  layout: elk
   themeVariables:
     darkMode: false
     background: "#ffffff"
-    primaryTextColor: "#191970"
-    lineColor: "#475569"
+    primaryColor: "#eff6ff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#2563eb"
+    secondaryColor: "#f1f5f9"
+    tertiaryColor: "#f8fafc"
+    mainBkg: "#eff6ff"
+    nodeBorder: "#2563eb"
+    textColor: "#0f172a"
+    titleColor: "#0f172a"
+    lineColor: "#64748b"
     edgeLabelBackground: "#ffffff"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#64748b"
+    noteBkgColor: "#fefce8"
+    noteTextColor: "#0f172a"
+    noteBorderColor: "#a16207"
   flowchart:
-    # Labels break only at <br/>; the ~200px default split file names mid-word.
     wrappingWidth: 300
+    nodeSpacing: 35
+    rankSpacing: 55
 ---
-%% How an AI agent uses the prompts. Tiers come from prompt-common.md.
-flowchart TD
+flowchart TB
+  accTitle: Lab testing and re-review
+  accDescr: Keep the checked revision, test it, and send edited copies for review. Verify the tested bytes before approval.
   subgraph SG_CARD[" "]
-    direction TD
+    direction TB
     CHECKED["Receive checked copy,<br/>report and fingerprint"]
     KEEP["Preserve that copy and its records<br/>as the previous checked reference"]
     TEST["Test the checked revision in the lab;<br/>record exact file/hash and outcomes"]
@@ -778,28 +850,32 @@ flowchart TD
     WORK --> NOTES
     NOTES --> REQUEST
     REQUEST --> REVIEW
-    REVIEW -->|"after required checks pass"| NEW
-    REVIEW -->|"checks incomplete or fail"| BLOCKED
+    REVIEW edge_review_new@-->|"after required checks pass"| NEW
+    REVIEW edge_review_blocked@-->|"checks incomplete or fail"| BLOCKED
     NEW --> KEEP
     EDITS -->|"no"| RESULTS
     RESULTS --> LAB_OK
-    LAB_OK -->|"no"| RETEST
+    LAB_OK edge_lab_ok_retest@-->|"no"| RETEST
     RETEST --> TEST
     LAB_OK -->|"yes"| VERIFY
     VERIFY --> MATCH
-    MATCH -->|"yes"| PROMOTE
-    MATCH -->|"no or cannot verify"| REQUEST
+    MATCH edge_match_promote@-->|"yes"| PROMOTE
+    MATCH edge_match_request@-->|"no or cannot verify"| REQUEST
   end
-  classDef nodeDoc fill:aliceblue,stroke:steelblue,color:midnightblue
-  classDef nodeTool fill:honeydew,stroke:seagreen,color:darkgreen
-  classDef nodeDecision fill:lemonchiffon,stroke:darkgoldenrod,color:saddlebrown
-  classDef nodeRisk fill:mistyrose,stroke:firebrick,color:maroon
-  classDef groupWrapper fill:white,stroke:none
+  classDef nodeDoc fill:#eff6ff,stroke:#2563eb,color:#1e3a8a
+  classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d
+  classDef nodeDecision fill:#fefce8,stroke:#a16207,color:#713f12
+  classDef nodeRisk fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
+  classDef groupCard fill:#ffffff,stroke:none
   class CHECKED,KEEP,NOTES,REQUEST,RESULTS,PROMOTE nodeDoc
   class TEST,WORK,REVIEW,NEW,VERIFY nodeTool
   class EDITS,LAB_OK,MATCH nodeDecision
   class RETEST,BLOCKED nodeRisk
-  class SG_CARD groupWrapper
+  class SG_CARD groupCard
+  classDef edgeSuccess stroke:#15803d,stroke-width:2px
+  class edge_review_new,edge_match_promote edgeSuccess
+  classDef edgeFailure stroke:#dc2626,stroke-width:2px,stroke-dasharray:6 4
+  class edge_review_blocked,edge_lab_ok_retest,edge_match_request edgeFailure
 ```
 
 ## Use in other repositories
@@ -838,31 +914,42 @@ Each job of the reusable workflow runs these steps once for every operating syst
 ```mermaid
 ---
 config:
-  # The only built-in theme meant to be customized.
   theme: base
-  # Pin classic shapes so class styles target stable elements.
   look: classic
-  # dagre: GitHub's default flowchart engine; ELK support there is undocumented.
-  layout: dagre
-  # Quoted hex: these values feed Mermaid's color calculations.
+  layout: elk
   themeVariables:
     darkMode: false
     background: "#ffffff"
-    primaryTextColor: "#191970"
-    lineColor: "#475569"
+    primaryColor: "#eff6ff"
+    primaryTextColor: "#0f172a"
+    primaryBorderColor: "#2563eb"
+    secondaryColor: "#f1f5f9"
+    tertiaryColor: "#f8fafc"
+    mainBkg: "#eff6ff"
+    nodeBorder: "#2563eb"
+    textColor: "#0f172a"
+    titleColor: "#0f172a"
+    lineColor: "#64748b"
     edgeLabelBackground: "#ffffff"
+    clusterBkg: "#f8fafc"
+    clusterBorder: "#64748b"
+    noteBkgColor: "#fefce8"
+    noteTextColor: "#0f172a"
+    noteBorderColor: "#a16207"
   flowchart:
-    # Labels break only at <br/>; the ~200px default split file names mid-word.
     wrappingWidth: 300
+    nodeSpacing: 35
+    rankSpacing: 55
 ---
-%% One job of powershell-guide-check.yml; it runs once per operating system in the os input.
-flowchart TD
+flowchart TB
+  accTitle: Calling the reusable GitHub Actions workflow
+  accDescr: The pinned workflow checks caller sources and runs Pester when requested. Each job reports success or failure.
   subgraph SG_CARD[" "]
-    %% dagre lays a subgraph out left to right unless told otherwise.
-    direction TD
+    direction TB
     CALLER["Workflow in another repository<br/>pinned to @vX.Y.Z"]
     CHECKOUT_CALLER["Check out the caller's repository"]
-    CHECKOUT_TOOLS["Check out the checker from the same<br/>commit as the workflow: job.workflow_sha"]
+    CHECKOUT_TOOLS["Check out the guide checker and Pester runner<br/>at the workflow commit"]
+    MOVE_TOOLS["Move tools outside the caller workspace"]
     INSTALL["Install PSScriptAnalyzer 1.24.0<br/>and Pester 5.7.1"]
     RUN_CHECK["Run the guide checker<br/>with path, settings, severity"]
     CHECK_OK{"Errors or warnings?"}
@@ -873,28 +960,33 @@ flowchart TD
 
     CALLER --> CHECKOUT_CALLER
     CHECKOUT_CALLER --> CHECKOUT_TOOLS
-    CHECKOUT_TOOLS --> INSTALL
+    CHECKOUT_TOOLS --> MOVE_TOOLS
+    MOVE_TOOLS --> INSTALL
     INSTALL --> RUN_CHECK
     RUN_CHECK --> CHECK_OK
     CHECK_OK -->|"no"| PESTER_SET
-    CHECK_OK -->|"yes"| JOB_FAIL
-    PESTER_SET -->|"no"| JOB_DONE
+    CHECK_OK edge_check_ok_job_fail@-->|"yes"| JOB_FAIL
+    PESTER_SET edge_pester_set_job_done@-->|"tests omitted"| JOB_DONE
     PESTER_SET -->|"yes"| RUN_PESTER
-    RUN_PESTER -->|"all pass"| JOB_DONE
-    RUN_PESTER -->|"any fail"| JOB_FAIL
+    RUN_PESTER edge_run_pester_job_done@-->|"all pass"| JOB_DONE
+    RUN_PESTER edge_run_pester_job_fail@-->|"any fail"| JOB_FAIL
   end
 
-  classDef nodeTool fill:honeydew,stroke:seagreen,color:darkgreen
-  classDef nodeDecision fill:lemonchiffon,stroke:darkgoldenrod,color:saddlebrown
-  classDef nodeExternal fill:lavender,stroke:slateblue,color:midnightblue
-  classDef nodeOutcomeFail fill:mistyrose,stroke:firebrick,color:maroon
-  classDef groupWrapper fill:white,stroke:none
+  classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d
+  classDef nodeDecision fill:#fefce8,stroke:#a16207,color:#713f12
+  classDef nodeExternal fill:#f5f3ff,stroke:#7c3aed,color:#1e3a8a
+  classDef nodeOutcomeFail fill:#fef2f2,stroke:#dc2626,color:#7f1d1d
+  classDef groupCard fill:#ffffff,stroke:none
 
   class CALLER nodeExternal
-  class CHECKOUT_CALLER,CHECKOUT_TOOLS,INSTALL,RUN_CHECK,RUN_PESTER,JOB_DONE nodeTool
+  class MOVE_TOOLS,CHECKOUT_CALLER,CHECKOUT_TOOLS,INSTALL,RUN_CHECK,RUN_PESTER,JOB_DONE nodeTool
   class CHECK_OK,PESTER_SET nodeDecision
   class JOB_FAIL nodeOutcomeFail
-  class SG_CARD groupWrapper
+  class SG_CARD groupCard
+  classDef edgeFailure stroke:#dc2626,stroke-width:2px,stroke-dasharray:6 4
+  class edge_check_ok_job_fail,edge_run_pester_job_fail edgeFailure
+  classDef edgeSuccess stroke:#15803d,stroke-width:2px
+  class edge_pester_set_job_done,edge_run_pester_job_done edgeSuccess
 ```
 
 ## Repository layout
