@@ -23,6 +23,8 @@ pipeline {
                     script {
                         if (fileExists('build/test-results/pester/results.xml')) {
                             junit 'build/test-results/pester/results.xml'
+                        } else if (currentBuild.currentResult == 'SUCCESS') {
+                            error 'Gradle succeeded but the Pester JUnit report is missing.'
                         }
                     }
                 }

@@ -7,7 +7,9 @@ val report = layout.buildDirectory.file("test-results/pester/results.xml")
 
 val powerShellGuideCheck by tasks.registering(Exec::class) {
     group = "verification"
-    commandLine("pwsh", "-NoProfile", "-File", checker.asFile, "-Path", ".")
+    commandLine("pwsh", "-NoProfile", "-Command",
+        "Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -ErrorAction Stop; " +
+        "& ./Invoke-PowerShellGuideCheck.ps1 -Path .; exit \$LASTEXITCODE")
 }
 
 val pesterTest by tasks.registering(Exec::class) {
@@ -16,9 +18,21 @@ val pesterTest by tasks.registering(Exec::class) {
         "-Path", ".", "-ReportPath", report.get().asFile)
 }
 
+val python = providers.gradleProperty("pythonExecutable").getOrElse("python3")
+
+val checkMermaidEnvironment by tasks.registering(Exec::class) {
+    group = "verification"
+    commandLine(python, "-c", """
+        import sys
+        from importlib.metadata import version
+        if sys.version_info[:2] != (3, 13) or version("PyYAML") != "6.0.4":
+            sys.exit("Mermaid tests require Python 3.13 and PyYAML 6.0.4")
+    """.trimIndent())
+}
+
 val mermaidAuditTest by tasks.registering(Exec::class) {
     group = "verification"
-    val python = providers.gradleProperty("pythonExecutable").getOrElse("python3")
+    dependsOn(checkMermaidEnvironment)
     commandLine(python, "-B", "-m", "unittest", "discover", "-s", "reference/scripts",
         "-p", "test_mermaid_audit.py", "-v")
 }
