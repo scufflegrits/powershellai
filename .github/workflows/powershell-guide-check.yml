@@ -65,6 +65,7 @@ jobs:
           path: .powershellai-tools
           sparse-checkout: |
             Invoke-PowerShellGuideCheck.ps1
+            scripts/Invoke-ProjectPester.ps1
           sparse-checkout-cone-mode: false
 
       - name: Move guide tools out of the workspace
@@ -105,8 +106,5 @@ jobs:
         env:
           PESTER_PATH: ${{ inputs.pester-path }}
         run: |
-          $configuration = New-PesterConfiguration
-          $configuration.Run.Path = $env:PESTER_PATH
-          $configuration.Run.Exit = $true
-          $configuration.Output.Verbosity = 'Detailed'
-          Invoke-Pester -Configuration $configuration
+          & (Join-Path $env:RUNNER_TEMP 'powershellai/scripts/Invoke-ProjectPester.ps1') -Path $env:PESTER_PATH
+          exit $LASTEXITCODE

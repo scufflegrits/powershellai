@@ -967,3 +967,11 @@ To see what changed, read [CHANGELOG.md](CHANGELOG.md). To see an earlier versio
 | Unit test | An automated test focused on a small part of a tool's behavior. | The Mermaid tests check the audit tool's source checks and SVG background helper without rendering diagrams. |
 | `-WhatIf` | A PowerShell option that previews supported changes without making them. | The guides promote it for safe operations, and review diagrams help reveal paths that bypass its protection. |
 | Workflow | A configuration describing automated jobs and when they run. | Files in `.github/workflows/` define this repository's CI and the checks consumers can reuse. |
+
+## Jenkins and Gradle verification
+
+Run `./gradlew check --continue` to execute the PowerShell guide checker, Pester suites, and Mermaid audit unit tests. On Windows use `gradlew.bat` and pass `-PpythonExecutable=python` if needed. The wrapper downloads Gradle on first use.
+
+The Jenkins pipeline needs a Unix agent with a JDK (17 recommended), PowerShell 7, PSScriptAnalyzer 1.24.0, Pester 5.7.1, Python 3.13, and PyYAML 6.0.4. Configure a Pipeline from SCM using the root Jenkinsfile and enable the JUnit plugin.
+
+Run `./gradlew clean scriptChecksum --continue` to reproduce the Jenkins build. Jenkins publishes available Pester results from `build/test-results/pester/results.xml`. After successful verification it archives the checker and its SHA-256 file from `build/distributions/`. Download both into one directory and run `sha256sum -c Invoke-PowerShellGuideCheck.ps1.sha256` there.
