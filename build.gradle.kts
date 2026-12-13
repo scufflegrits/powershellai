@@ -24,8 +24,8 @@ val checkMermaidEnvironment by tasks.registering(Exec::class) {
     commandLine(python, "-c", """
         import sys
         from importlib.metadata import version
-        if sys.version_info[:2] not in ((3, 13), (3, 15)) or version("PyYAML") != "6.0.4":
-            sys.exit("Mermaid tests require Python 3.13 or 3.15 and PyYAML 6.0.4")
+        if sys.version_info[:2] not in ((3, 13), (3, 15)) or version('PyYAML') != '6.0.4':
+            sys.exit('Mermaid tests require Python 3.13 or 3.15 and PyYAML 6.0.4')
     """.trimIndent())
 }
 
