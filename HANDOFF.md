@@ -26,11 +26,11 @@ git log --oneline "$(git log -1 --format=%h -- HANDOFF.md)"..HEAD
 
 If the second command lists any commits, this file may be out of date: read those commits before trusting it, and update it when you finish.
 
-## Validation branch (2026-12-13)
+## v1.4.0 preparation (2026-12-13)
 
 - Based on e299391. Use a clean checkout for CI comparisons because ignored intake scripts and tests are included when scanning or testing the working tree.
 - Linux with PowerShell 7.7.0 and PSScriptAnalyzer 1.25.0 scanned eight source files with no findings. Pester 5.7.1 and 6.3.0 each passed 48 tests with identical JUnit case names and zero skips. Gradle 8.14.9 on JDK 17.0.16 passed `clean scriptChecksum --continue` with Python 3.13.5. The staged checksum verified.
-- Check the branch's GitHub Actions run for both operating systems. Live Jenkins publication and Bitbucket integration still need a configured job. The consumer template remains pinned to the released v1.3.0 tools until the next release.
+- All six [master checks](https://github.com/scufflegrits/powershellai/actions/runs/49126749719) passed at 0d818cf after the fast-forward. Live Jenkins publication and Bitbucket integration still need a configured job. The consumer template targets v1.4.0. Verify tag publication before using its download commands.
 
 ## Earlier session (2026-11-20)
 

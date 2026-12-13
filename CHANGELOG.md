@@ -4,6 +4,8 @@ Notable changes to the guides and tools are recorded here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-13
+
 - Added exact analyzer selection and a source requirement for CI and Gradle. Local callers can opt in with `-AnalyzerVersion` and `-RequireSource`. Successful scans now reset the exit code.
 - Made diagnostic paths repository-relative and refined array append advice after reassignment.
 - Updated PSScriptAnalyzer to 1.25.0, Pester to 6.3.0 and the Gradle wrapper to 8.14.9. Added Pester 5.7.1 compatibility checks and Python 3.15 alongside 3.13 on Windows and Linux.
