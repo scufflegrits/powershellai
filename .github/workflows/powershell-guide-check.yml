@@ -50,6 +50,8 @@ jobs:
       matrix:
         os: ${{ fromJSON(inputs.os) }}
 
+    env:
+      ANALYZER_VERSION: '1.25.0'
     steps:
       - name: Check out caller repository
         uses: actions/checkout@v7
@@ -79,8 +81,8 @@ jobs:
         shell: pwsh
         run: |
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
-          Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
-          Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module -Name PSScriptAnalyzer -RequiredVersion $env:ANALYZER_VERSION -Scope CurrentUser -Force
+          Install-Module -Name Pester -RequiredVersion 6.3.0 -Scope CurrentUser -Force -SkipPublisherCheck
 
       - name: Run PSScriptAnalyzer and guide checks
         shell: pwsh
@@ -91,8 +93,10 @@ jobs:
         run: |
           # Inputs arrive through environment variables so they are never interpreted as script text.
           $checkParams = @{
-              Path     = $env:CHECK_PATH
-              Severity = @($env:CHECK_SEVERITY -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+              RequireSource   = $true
+              AnalyzerVersion = $env:ANALYZER_VERSION
+              Path            = $env:CHECK_PATH
+              Severity        = @($env:CHECK_SEVERITY -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
           }
           if ($env:CHECK_SETTINGS) {
               $checkParams.Settings = $env:CHECK_SETTINGS

@@ -1,5 +1,5 @@
 # Repository analyzer settings. Default rules run in addition to the rules configured below.
-# Validated with PSScriptAnalyzer 1.24.0, the version pinned in CI.
+# Validated with PSScriptAnalyzer 1.25.0, the version pinned in CI.
 @{
     Severity = @('Error', 'Warning')
     Rules    = @{

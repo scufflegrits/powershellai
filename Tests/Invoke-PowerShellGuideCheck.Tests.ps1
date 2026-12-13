@@ -21,6 +21,71 @@ AfterAll {
 }
 
 Describe 'Invoke-PowerShellGuideCheck.ps1' {
+    It 'selects the required analyzer with a different version <Position> on PSModulePath' -ForEach @(
+        @{ Position = 'first' }
+        @{ Position = 'last' }
+    ) {
+        $version = (Get-Module PSScriptAnalyzer).Version
+        $target = Join-Path $TestDrive 'clean.ps1'
+        Set-Content -LiteralPath $target -Value '# clean'
+        $other = Join-Path $TestDrive 'modules'
+        $folder = Join-Path $other 'PSScriptAnalyzer/999.0.0'
+        $null = New-Item -Path $folder -ItemType Directory -Force
+        New-ModuleManifest -Path "$folder/PSScriptAnalyzer.psd1" -ModuleVersion '999.0.0' -RootModule 'Other.psm1'
+        Set-Content -LiteralPath "$folder/Other.psm1" -Value "throw 'Wrong analyzer loaded'"
+        $output = & pwsh -NoProfile -Command {
+            param($scriptPath, $source, $pin, $modulePath, $order)
+            $paths = @($modulePath, $env:PSModulePath)
+            if ($order -eq 'last') {
+                [array]::Reverse($paths)
+            }
+            $env:PSModulePath = $paths -join [IO.Path]::PathSeparator
+            & $scriptPath -Path $source -AnalyzerVersion $pin -RequireSource
+            exit $LASTEXITCODE
+        } -args $checkScript, $target, $version.ToString(), $other, $Position
+        $LASTEXITCODE | Should -Be 0
+        ($output | Out-String) | Should -Match "Using PSScriptAnalyzer $version"
+    }
+
+    It 'rejects <Case> before completing a strict check' -ForEach @(
+        @{ Case = 'empty' }
+        @{ Case = 'unsupported' }
+        @{ Case = 'missing' }
+        @{ Case = 'unavailable pin' }
+    ) {
+        $target = Join-Path $TestDrive "strict-$Case"
+        $options = @()
+        if ($Case -ne 'missing') {
+            $null = New-Item -ItemType Directory -Path $target
+        }
+        if ($Case -eq 'unsupported') {
+            Set-Content -LiteralPath "$target/readme.txt" -Value 'text'
+        }
+        if ($Case -eq 'unavailable pin') {
+            Set-Content -LiteralPath "$target/test.ps1" -Value '# clean'
+            $options = @('-AnalyzerVersion', '999.0.0')
+        }
+        $output = & pwsh -NoProfile -File $checkScript -Path $target -RequireSource @options 2>&1
+        $LASTEXITCODE | Should -Be 1
+        ($output | Out-String) | Should -Not -Match 'Guide check complete'
+    }
+
+    It 'resets stale status for <Case> scans' -ForEach @(
+        @{ Case = 'clean'; Source = '# clean' }
+        @{ Case = 'information'; Source = '$x = @(); foreach ($n in 1..2) { $x += $n }' }
+    ) {
+        $target = Join-Path $TestDrive 'status.ps1'
+        Set-Content -LiteralPath $target -Value $Source
+        $version = (Get-Module PSScriptAnalyzer).Version
+        & pwsh -NoProfile -Command 'exit 23'
+        $LASTEXITCODE | Should -Be 23
+        $output = & $checkScript -Path $target -AnalyzerVersion $version -RequireSource -Severity Information 6>&1
+        $LASTEXITCODE | Should -Be 0
+        ($output | Out-String) | Should -Match "Using PSScriptAnalyzer $version"
+        ($output | Out-String) | Should -Match 'Analyzed 1 source file'
+        ($output | Out-String) | Should -Match 'Guide check complete'
+    }
+
     BeforeEach {
         # Keep child pwsh processes from writing PowerShell caches outside the test sandbox.
         # Pester v5 does not allow BeforeEach at the file root, so it lives inside Describe.
@@ -91,7 +156,35 @@ Describe 'Invoke-PowerShellGuideCheck.ps1' {
         ($output | Out-String) | Should -Not -Match 'GuideAvoidArrayAppend'
     }
 
+    It 'distinguishes duplicate names for both kinds of findings relative to the repository' {
+        $root = Join-Path $TestDrive 'repo'
+        $null = New-Item -ItemType Directory -Path "$root/.git" -Force
+        foreach ($name in 'one', 'two') {
+            $null = New-Item -ItemType Directory -Path "$root/src/$name" -Force
+            Set-Content -LiteralPath "$root/src/$name/test.ps1" -Value @(
+                "Invoke-Expression 'Get-Date'"
+                '$x = @(); foreach ($n in 1..3) { $x += $n }'
+            )
+        }
+        $output = & $checkScript -Path "$root/src" -Severity Warning, Information
+        $LASTEXITCODE | Should -Be 1
+        foreach ($name in 'one', 'two') {
+            ($output | Out-String) | Should -Match "(?m)^src/$name/test.ps1:1:1: .*PSAvoidUsingInvokeExpression"
+            ($output | Out-String) | Should -Match "(?m)^src/$name/test.ps1:2:.*GuideAvoidArrayAppend"
+        }
+    }
+
     It 'reports <Expected> array findings for <Case>' -ForEach @(
+        @{
+            Case     = 'an array reassigned to a counter'
+            Source   = '$x = @(); $x = 0; foreach ($i in 1..3) { $x += $i }'
+            Expected = 0
+        }
+        @{
+            Case     = 'a counter before a later array loop'
+            Source   = '$x = 0; foreach ($i in 1..3) { $x += $i }; $x = @(); foreach ($i in 1..3) { $x += $i }'
+            Expected = 1
+        }
         @{
             Case     = 'an array and counter in sibling functions'
             Source   = 'function Get-Items { $items = @(); $items }; function Get-Total { $items = 0; foreach ($n in 1..3) { $items += $n }; $items }'

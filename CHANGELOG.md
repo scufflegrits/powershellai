@@ -4,6 +4,11 @@ Notable changes to the guides and tools are recorded here.
 
 ## [Unreleased]
 
+- Added exact analyzer selection and a source requirement for CI and Gradle. Local callers can opt in with `-AnalyzerVersion` and `-RequireSource`. Successful scans now reset the exit code.
+- Made diagnostic paths repository-relative and refined array append advice after reassignment.
+- Updated PSScriptAnalyzer to 1.25.0, Pester to 6.3.0 and the Gradle wrapper to 8.14.9. Added Pester 5.7.1 compatibility checks and Python 3.15 alongside 3.13 on Windows and Linux.
+- The test launcher now rejects empty and all-skipped suites, handles bracketed directories and separates stale JUnit reports from current results.
+
 ## [1.3.0] - 2026-12-08
 
 - Added a Gradle Wrapper and verification tasks for PowerShell static analysis, Pester, and the Mermaid audit tests. After successful verification, Gradle stages the checked script and its SHA-256 checksum.

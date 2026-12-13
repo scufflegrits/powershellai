@@ -7,9 +7,8 @@ val report = layout.buildDirectory.file("test-results/pester/results.xml")
 
 val powerShellGuideCheck by tasks.registering(Exec::class) {
     group = "verification"
-    commandLine("pwsh", "-NoProfile", "-Command",
-        "Import-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -ErrorAction Stop; " +
-        "& ./Invoke-PowerShellGuideCheck.ps1 -Path .; exit \$LASTEXITCODE")
+    commandLine("pwsh", "-NoProfile", "-File", checker.asFile,
+        "-Path", ".", "-RequireSource", "-AnalyzerVersion", "1.25.0")
 }
 
 val pesterTest by tasks.registering(Exec::class) {
@@ -25,8 +24,8 @@ val checkMermaidEnvironment by tasks.registering(Exec::class) {
     commandLine(python, "-c", """
         import sys
         from importlib.metadata import version
-        if sys.version_info[:2] != (3, 13) or version("PyYAML") != "6.0.4":
-            sys.exit("Mermaid tests require Python 3.13 and PyYAML 6.0.4")
+        if sys.version_info[:2] not in ((3, 13), (3, 15)) or version("PyYAML") != "6.0.4":
+            sys.exit("Mermaid tests require Python 3.13 or 3.15 and PyYAML 6.0.4")
     """.trimIndent())
 }
 

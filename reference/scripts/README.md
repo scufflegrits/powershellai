@@ -2,7 +2,7 @@
 
 Tools that support the [Mermaid conventions](../mermaid-best-practices.md). They are
 optional for diagram work, and the conventions can be followed with `mmdc` alone.
-This repository's CI runs the unit tests once on Ubuntu with Python 3.13 and
+This repository's CI runs the unit tests on Ubuntu and Windows with Python 3.13 and 3.15 using
 PyYAML 6.0.4. Browser rendering and the full diagram audit remain manual checks.
 
 | File | Purpose |

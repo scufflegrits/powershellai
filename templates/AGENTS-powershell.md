@@ -1,6 +1,10 @@
 <!--
 Copy the section below into the consuming repository's AGENTS.md (or CLAUDE.md),
-then replace v1.3.0 with the release you want to pin. Delete this comment.
+then replace v1.3.0 with the release you want to pin. Keep its module pins in sync.
+For a release containing the current checkout's changes, use PSScriptAnalyzer
+1.25.0 and Pester 6.3.0 below, pass -AnalyzerVersion 1.25.0 -RequireSource
+to the checker and use that release's scripts/Invoke-ProjectPester.ps1 for tests.
+Delete this comment.
 -->
 
 ## PowerShell standards

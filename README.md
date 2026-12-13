@@ -106,7 +106,7 @@ Run `./gradlew check --continue` to execute the PowerShell guide checker, Pester
 
 1. In Jenkins, install Bitbucket Branch Source and JUnit. Register the internal Bitbucket Data Center base URL in the Jenkins system settings. Store the Bitbucket service account username and its personal access token in a Jenkins username/password credential. The account needs project read access and repository admin access if Jenkins creates the webhook. [Bitbucket Branch Source user guide](https://github.com/jenkinsci/bitbucket-branch-source-plugin/blob/master/docs/USER_GUIDE.adoc)
 2. Create a Multibranch Pipeline. Add a Bitbucket branch source with that endpoint, credential, project key, and repository. Enable branch and pull-request discovery, select the desired PR revision strategy, and use the root `Jenkinsfile`. Enable automatic webhook management on the endpoint or have a Bitbucket administrator configure the webhook manually. Allow build status notifications so reviewers can open the Jenkins result from Bitbucket.
-3. Provision the agents eligible for this job with Git, JDK 17, PowerShell 7, PSScriptAnalyzer 1.24.0, Pester 5.7.1, Python 3.13, and PyYAML 6.0.4. Each build runs on one agent. The pipeline selects the Unix or Windows wrapper for that agent. If outbound downloads are restricted, point the wrapper at an internal mirror of the same distribution and retain its pinned SHA-256.
+3. Provision the agents eligible for this job with Git, JDK 17, PowerShell 7, PSScriptAnalyzer 1.25.0, Pester 6.3.0, Python 3.13 or 3.15, and PyYAML 6.0.4. Each build runs on one agent. The pipeline selects the Unix or Windows wrapper for that agent. If outbound downloads are restricted, point the wrapper at an internal mirror of the same distribution and retain its pinned SHA-256.
 4. Run the first multibranch scan, then push a test branch and open a pull request. Confirm that the webhook triggers Jenkins, the checkout matches the configured revision strategy, and the build status in Bitbucket links back to Jenkins.
 
 See the [workflow diagrams](jenkins-gradle-design.md) for check results, artifact publication, and status reporting.
@@ -384,14 +384,14 @@ Read the new report, then use the [fix request](#5-ask-the-ai-to-use-the-report-
 These tools are needed to run automated checks. You can read the guides and request an initial source review without them. The AI must report any checks it could not run. The version needed to run the checker may differ from the version your own script must support.
 
 - **PowerShell 7 or later.** The check script uses features of PowerShell 7. The scripts you write may still target Windows PowerShell 5.1; the best-practices guide covers the differences.
-- **PSScriptAnalyzer 1.24.0** for the linter and the check script.
-- **Pester 5.7.1** for automated tests, including this project's examples and the tests created for your script.
+- **PSScriptAnalyzer 1.25.0** for the linter and the check script.
+- **Pester 6.3.0** for automated tests, including this project's examples and the tests created for your script.
 
 Use these exact versions. New versions of PSScriptAnalyzer and Pester can add or change rules, and these are the versions GitHub's checks use (`.github/workflows/powershell-guide-check.yml`), so matching them means you get the same results locally as on GitHub. To install them for your user account from the PowerShell Gallery, run in `pwsh`:
 
 ```powershell
-Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Repository PSGallery
-Install-Module -Name Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Repository PSGallery -SkipPublisherCheck
+Install-Module -Name PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Repository PSGallery
+Install-Module -Name Pester -RequiredVersion 6.3.0 -Scope CurrentUser -Repository PSGallery -SkipPublisherCheck
 ```
 
 PowerShell will warn that you are installing from an untrusted repository. That is PowerShell's default setting for the public PowerShell Gallery, not a problem with these modules; answer `Y`. `-SkipPublisherCheck` is needed on Windows, where an older Pester 3.4 signed by Microsoft ships with Windows PowerShell; it is harmless elsewhere. Confirm the installed versions with:
@@ -412,14 +412,16 @@ The checker reads PowerShell source and reports likely problems without running 
 
 Replace that example path with the file you want checked. You can also name a folder to check its `.ps1`, `.psm1`, and `.psd1` files recursively. A check of the entire project (`-Path .`) also includes local scripts under `input/`.
 
-Each reported problem, called a *finding*, is one line: `file:line:column: [Severity] Rule: message`.
+To match the current checkout’s CI scan, run `./Invoke-PowerShellGuideCheck.ps1 -Path . -AnalyzerVersion 1.25.0 -RequireSource`. The checker prints the loaded version and the number of files analyzed. An unavailable pin or missing target stops the scan. An empty folder warns and exits 0 by default. With `-RequireSource`, it fails. Look for **Guide check complete** before interpreting the results.
+
+Paths start at the repository root, or at the target directory (the containing directory for a single file) outside a repository. Each reported problem, called a *finding*, is one line: `file:line:column: [Severity] Rule: message`.
 
 - **Errors and warnings** make the check fail (exit code 1). Read each finding, fix relevant problems, and document justified exceptions. A formatting warning and a demonstrated behavior bug need different attention.
 - **Information** findings are worth reading but do not make the check fail.
 
 Which rules apply comes from `PSScriptAnalyzerSettings.psd1`. The script uses the nearest one, searching upward from the folder you check to the repository root, unless you name a file with `-Settings`.
 
-The array-append check keeps variable names separate across functions to avoid confusing an array with an unrelated counter. It does not track runtime types or control flow.
+The array-append check uses the latest simple assignment it has seen in each function or script. Treat matches as prompts to review collection size and performance. It does not track runtime types or control flow.
 
 The check cannot tell whether your script does what you intended, or whether it is safe in your environment. That still needs tests and review. This checker reports findings; it does not add the checked header or create a fingerprint.
 
@@ -516,7 +518,9 @@ The checker tests run the check script in a separate `pwsh` process, so PSScript
 
 GitHub Actions runs the check script and these tests automatically on both Ubuntu and Windows for every push and pull request, so a change that breaks either platform is caught before anyone relies on it. The tool versions are pinned, so a new release of PSScriptAnalyzer or Pester cannot silently change the results. This repository's CI uses the same reusable workflow that other repositories use (see below), so every push here also tests that workflow.
 
-A separate Ubuntu job runs the Mermaid audit tool's unit tests with Python 3.13 and PyYAML 6.0.4. These tests check the diagram tooling without installing a browser or rendering diagrams. See the [audit scripts README](reference/scripts/README.md) for setup and the command to run them locally.
+The Gradle 8.14.9 jobs exercise the Linux and Windows launchers with JDK 17. They run the full build on Python 3.13 and repeat the Mermaid tests on 3.15 with PyYAML 6.0.4. CI compares JUnit test names from Pester 6.3.0 and 5.7.1. To repeat the compatibility run with 5.7.1 installed, use `./scripts/Invoke-ProjectPester.ps1 -Path . -PesterVersion 5.7.1 -ReportPath ./build/compat.xml`. The launcher requires at least one passing test and fails on setup or test failures. It moves any existing report to the same path with a `.previous` suffix before the run.
+
+The Mermaid unit tests check the diagram tooling without installing a browser or rendering diagrams. See the [audit scripts README](reference/scripts/README.md) for setup and the command to run them locally.
 
 ## Guides and tools
 
@@ -897,6 +901,8 @@ flowchart TB
 
 Another PowerShell repository can use these standards and checks without copying this whole repository.
 
+The example below pins the published v1.3.0 release, which still uses PSScriptAnalyzer 1.24.0 and Pester 5.7.1. The workflow diagram and setup instructions describe the current checkout.
+
 **Always refer to a release tag**, such as `v1.3.0`, not to the `master` branch. A tag never changes, so your project keeps the exact rules it was tested with until you choose to upgrade. `master` changes whenever this repository changes, and a new rule could suddenly make your checks fail.
 
 **AI agent instructions.** Many AI coding assistants automatically read a file named `AGENTS.md` or `CLAUDE.md` when they start working in a repository. Copy the section in [templates/AGENTS-powershell.md](templates/AGENTS-powershell.md) into that file in the other repository. It points the AI to these guides at a fixed tag and tells it which checks to run, so the AI follows the same standards there.
@@ -965,9 +971,9 @@ flowchart TB
     CHECKOUT_CALLER["Check out the caller's repository"]
     CHECKOUT_TOOLS["Check out the guide checker and Pester runner<br/>at the workflow commit"]
     MOVE_TOOLS["Move tools outside the caller workspace"]
-    INSTALL["Install PSScriptAnalyzer 1.24.0<br/>and Pester 5.7.1"]
+    INSTALL["Install PSScriptAnalyzer 1.25.0<br/>and Pester 6.3.0"]
     RUN_CHECK["Run the guide checker<br/>with path, settings, severity"]
-    CHECK_OK{"Errors or warnings?"}
+    CHECK_OK{"Scan failed, empty,<br/>or errors or warnings?"}
     PESTER_SET{"pester-path set?"}
     RUN_PESTER["Run Pester tests"]
     JOB_DONE["Job passes"]
@@ -984,7 +990,7 @@ flowchart TB
     PESTER_SET edge_pester_set_job_done@-->|"tests omitted"| JOB_DONE
     PESTER_SET -->|"yes"| RUN_PESTER
     RUN_PESTER edge_run_pester_job_done@-->|"all pass"| JOB_DONE
-    RUN_PESTER edge_run_pester_job_fail@-->|"any fail"| JOB_FAIL
+    RUN_PESTER edge_run_pester_job_fail@-->|"failed or no tests passed"| JOB_FAIL
   end
 
   classDef nodeTool fill:#f0fdf4,stroke:#15803d,color:#14532d

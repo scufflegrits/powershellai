@@ -19,6 +19,12 @@
     when Path is a file) and walking up to the repository root, which is the
     first folder containing .git. The nearest file found is used.
 
+.PARAMETER AnalyzerVersion
+    Require this exact PSScriptAnalyzer version before scanning.
+
+.PARAMETER RequireSource
+    Fail if the target contains no supported source files.
+
 .PARAMETER Severity
     Severities to include, for both PSScriptAnalyzer rules and the supplemental
     guide checks. Defaults to Error and Warning. Parse errors are always
@@ -45,6 +51,11 @@ param(
     [string] $Settings,
 
     [Parameter()]
+    [version] $AnalyzerVersion,
+
+    [switch] $RequireSource,
+
+    [Parameter()]
     [ValidateSet('Error', 'Warning', 'Information')]
     [string[]] $Severity = @('Error', 'Warning')
 )
@@ -52,11 +63,15 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
-    throw 'PSScriptAnalyzer is not installed. Install it using the repository-approved setup process, then rerun this script.'
+$importParams = @{ Name = 'PSScriptAnalyzer'; PassThru = $true }
+if ($AnalyzerVersion) {
+    $importParams.RequiredVersion = $AnalyzerVersion
 }
-
-Import-Module PSScriptAnalyzer -ErrorAction Stop
+$analyzer = Import-Module @importParams
+if ($AnalyzerVersion -and $analyzer.Version -ne $AnalyzerVersion) {
+    throw "Expected PSScriptAnalyzer $AnalyzerVersion, loaded $($analyzer.Version)."
+}
+Write-Information "Using PSScriptAnalyzer $($analyzer.Version) on PowerShell $($PSVersionTable.PSVersion)" -InformationAction Continue
 
 $resolvedPath = (Resolve-Path -LiteralPath $Path -ErrorAction Stop).Path
 if ([System.IO.Directory]::Exists($resolvedPath)) {
@@ -71,29 +86,33 @@ if ([System.IO.Directory]::Exists($resolvedPath)) {
 }
 
 if ($sourceFiles.Count -eq 0) {
-    Write-Warning "No PowerShell source files found under '$resolvedPath'."
-    return
+    $message = "No PowerShell source files found under '$resolvedPath' (0 files)."
+    if ($RequireSource) {
+        throw $message
+    }
+    Write-Warning $message
+    exit 0
 }
 
-if (-not $Settings) {
-    # Walk up from the target so results do not depend on the caller's working directory.
-    $searchDirectory = if ([System.IO.Directory]::Exists($resolvedPath)) {
-        [System.IO.DirectoryInfo]::new($resolvedPath)
-    } else {
-        [System.IO.FileInfo]::new($resolvedPath).Directory
-    }
-    while ($null -ne $searchDirectory) {
-        $candidate = Join-Path -Path $searchDirectory.FullName -ChildPath 'PSScriptAnalyzerSettings.psd1'
+# Keep searching for the repository root after finding the nearest settings.
+$directory = if ([IO.Directory]::Exists($resolvedPath)) {
+    [IO.DirectoryInfo]::new($resolvedPath)
+} else {
+    [IO.FileInfo]::new($resolvedPath).Directory
+}
+$displayRoot = $directory.FullName
+while ($null -ne $directory) {
+    if (-not $Settings) {
+        $candidate = Join-Path $directory.FullName 'PSScriptAnalyzerSettings.psd1'
         if (Test-Path -LiteralPath $candidate -PathType Leaf) {
             $Settings = $candidate
-            break
         }
-        # Stop at the repository root so settings from unrelated parent folders are never applied.
-        if (Test-Path -LiteralPath (Join-Path -Path $searchDirectory.FullName -ChildPath '.git')) {
-            break
-        }
-        $searchDirectory = $searchDirectory.Parent
     }
+    if (Test-Path -LiteralPath (Join-Path $directory.FullName '.git')) {
+        $displayRoot = $directory.FullName
+        break
+    }
+    $directory = $directory.Parent
 }
 if ($Settings) {
     $Settings = (Resolve-Path -LiteralPath $Settings -ErrorAction Stop).Path
@@ -123,7 +142,7 @@ $loopCommandNames = @('ForEach-Object', 'foreach', '%')
 function ConvertTo-GuideFinding {
     # Builds a finding with the same shape as PSScriptAnalyzer diagnostics so results sort and print together.
     param(
-        [string] $ScriptName,
+        [string] $ScriptPath,
         [System.Management.Automation.Language.IScriptExtent] $Extent,
         [string] $RuleName,
         [string] $Severity,
@@ -131,7 +150,7 @@ function ConvertTo-GuideFinding {
     )
 
     [PSCustomObject]@{
-        ScriptName = $ScriptName
+        ScriptPath = $ScriptPath
         Line       = $Extent.StartLineNumber
         Column     = $Extent.StartColumnNumber
         RuleName   = $RuleName
@@ -191,7 +210,7 @@ foreach ($file in $sourceFiles) {
 
     # Parse errors are always reported because every other result is unreliable without a valid parse.
     foreach ($parseError in $parseErrors) {
-        $findings.Add((ConvertTo-GuideFinding -ScriptName $file.FullName -Extent $parseError.Extent -RuleName 'GuideParseError' -Severity 'Error' -Message $parseError.Message))
+        $findings.Add((ConvertTo-GuideFinding -ScriptPath $file.FullName -Extent $parseError.Extent -RuleName 'GuideParseError' -Severity 'Error' -Message $parseError.Message))
     }
 
     if ('Information' -in $Severity) {
@@ -206,33 +225,33 @@ foreach ($file in $sourceFiles) {
         # This is a lexical heuristic, not runtime type or control-flow analysis.
         $arrayVariables = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
         foreach ($assignment in $assignments) {
-            $rightExpression = if ($assignment.Right -is [System.Management.Automation.Language.CommandExpressionAst]) {
-                $assignment.Right.Expression
-            }
-            if ($assignment.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals -and
-                ($rightExpression -is [System.Management.Automation.Language.ArrayExpressionAst] -or
-                $rightExpression -is [System.Management.Automation.Language.ArrayLiteralAst])) {
-                $null = $arrayVariables.Add((Get-GuideVariableKey -Assignment $assignment))
-            }
-        }
-
-        foreach ($assignment in $assignments) {
-            $variableName = $assignment.Left.VariablePath.UserPath
-            if ($assignment.Operator -eq [System.Management.Automation.Language.TokenKind]::PlusEquals -and
-                $arrayVariables.Contains((Get-GuideVariableKey -Assignment $assignment)) -and
-                (Test-InsideLoop -Node $assignment)) {
-                $message = "Array '$variableName' is appended with '+=' inside a loop, which copies the array on every iteration. Assign the loop output directly or use a generic list."
-                $findings.Add((ConvertTo-GuideFinding -ScriptName $file.FullName -Extent $assignment.Extent -RuleName 'GuideAvoidArrayAppend' -Severity 'Information' -Message $message))
+            $key = Get-GuideVariableKey -Assignment $assignment
+            if ($assignment.Operator -eq [System.Management.Automation.Language.TokenKind]::Equals) {
+                $null = $arrayVariables.Remove($key)
+                if ($assignment.Right -is [System.Management.Automation.Language.CommandExpressionAst]) {
+                    $expression = $assignment.Right.Expression
+                    if ($expression -is [System.Management.Automation.Language.ArrayExpressionAst] -or
+                        $expression -is [System.Management.Automation.Language.ArrayLiteralAst]) {
+                        $null = $arrayVariables.Add($key)
+                    }
+                }
+            } elseif ($assignment.Operator -eq [System.Management.Automation.Language.TokenKind]::PlusEquals -and
+                $arrayVariables.Contains($key) -and (Test-InsideLoop -Node $assignment)) {
+                $variableName = $assignment.Left.VariablePath.UserPath
+                $message = "Review '+=' on possible array '$variableName' inside a loop. For large collections, consider collecting loop output directly or using a generic list."
+                $findings.Add((ConvertTo-GuideFinding -ScriptPath $file.FullName -Extent $assignment.Extent -RuleName 'GuideAvoidArrayAppend' -Severity 'Information' -Message $message))
             }
         }
     }
 }
 
-$findings = @($findings | Sort-Object ScriptName, Line, Column, RuleName)
+Write-Information "Analyzed $($sourceFiles.Count) source file(s)." -InformationAction Continue
+$findings = @($findings | Sort-Object ScriptPath, Line, Column, RuleName)
 if ($findings.Count -gt 0) {
     # One line per finding keeps output readable and searchable regardless of console width.
     foreach ($finding in $findings) {
-        '{0}:{1}:{2}: [{3}] {4}: {5}' -f $finding.ScriptName, $finding.Line, $finding.Column, $finding.Severity, $finding.RuleName, $finding.Message
+        $location = [IO.Path]::GetRelativePath($displayRoot, $finding.ScriptPath).Replace([IO.Path]::DirectorySeparatorChar, '/')
+        '{0}:{1}:{2}: [{3}] {4}: {5}' -f $location, $finding.Line, $finding.Column, $finding.Severity, $finding.RuleName, $finding.Message
     }
     $errorCount = @($findings | Where-Object Severity -eq 'Error').Count
     $warningCount = @($findings | Where-Object Severity -eq 'Warning').Count
@@ -245,3 +264,4 @@ if ($findings.Count -gt 0) {
 } else {
     Write-Information 'Guide check complete: no findings.' -InformationAction Continue
 }
+exit 0
